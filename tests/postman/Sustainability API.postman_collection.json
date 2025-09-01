@@ -1,0 +1,541 @@
+{
+	"info": {
+		"_postman_id": "65263908-871d-4960-bf08-212a6a41f56d",
+		"name": "Sustainability API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "24238871"
+	},
+	"item": [
+		{
+			"name": "Create action (POST)",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							"pm.variables.set(\"today\", new Date().toISOString().slice(0,10));     // YYYY-MM-DD",
+							"pm.variables.set(\"uid\", Math.random().toString(36).slice(2,7));      // short id",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Response status code is 201\", () => pm.response.to.have.status(201));",
+							"",
+							"const json = pm.response.json();",
+							"pm.expect(json).to.have.keys([\"id\",\"action\",\"date\",\"points\"]);",
+							"pm.expect(json.id).to.be.a(\"number\");",
+							"pm.expect(json.action).to.be.a(\"string\");",
+							"pm.expect(json.points).to.be.a(\"number\");",
+							"pm.expect(json.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+							"",
+							"// Save id for later requests",
+							"pm.collectionVariables.set(\"actionId\", json.id);",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"action\": \"Recycling {{uid}}\",\n  \"date\": \"{{today}}\",\n  \"points\": 25\n}\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "List actions (GET)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+							"",
+							"const arr = pm.response.json();",
+							"pm.expect(arr).to.be.an(\"array\");",
+							"",
+							"// Ensure our created id is in the list",
+							"const id = Number(pm.collectionVariables.get(\"actionId\"));",
+							"const found = arr.some(r => r && r.id === id);",
+							"pm.expect(found, `Should contain id ${id}`).to.be.true;"
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseURL}}/api/actions/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get action (GET by id)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+							"",
+							"const json = pm.response.json();",
+							"pm.expect(json).to.have.keys([\"id\",\"action\",\"date\",\"points\"]);",
+							"pm.expect(json.id).to.eql(Number(pm.collectionVariables.get(\"actionId\")));",
+							"pm.expect(json.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+							"pm.expect(json.points).to.be.at.least(0);",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseURL}}/api/actions/{{actionId}}/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						"{{actionId}}",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Update action (PUT)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+							"",
+							"const body = pm.response.json();",
+							"pm.test(\"Response is an object (not a list)\", () => pm.expect(body).to.be.an(\"object\"));",
+							"pm.test(\"Has expected keys\", () => pm.expect(body).to.have.all.keys(\"id\",\"action\",\"date\",\"points\"));",
+							"",
+							"// Resolve the expected id from collection/env/local",
+							"const idVar = Number(",
+							"  pm.collectionVariables.get(\"actionId\") ||",
+							"  pm.variables.get(\"actionId\") ||",
+							"  pm.environment.get(\"actionId\")",
+							");",
+							"",
+							"pm.test(\"ID matches saved actionId\", () => pm.expect(body.id).to.eql(idVar));",
+							"pm.test(\"Action updated\", () => pm.expect(body.action).to.match(/^Bike Commute /));",
+							"pm.test(\"Points set to 40\", () => pm.expect(body.points).to.eql(40));",
+							"pm.test(\"Date is YYYY-MM-DD\", () => pm.expect(body.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/));",
+							"pm.test(\"Content-Type is JSON\", () =>",
+							"  pm.expect((pm.response.headers.get(\"Content-Type\") || \"\").toLowerCase()).to.include(\"application/json\")",
+							");",
+							"",
+							"// Follow-up GET to verify persistence",
+							"const base = pm.collectionVariables.get(\"baseURL\") || pm.environment.get(\"baseURL\") || \"http://127.0.0.1:8000\";",
+							"pm.sendRequest({ url: `${base}/api/actions/${idVar}/`, method: \"GET\" }, (err, res) => {",
+							"  pm.test(\"Follow-up GET returns 200\", () => pm.expect(res && res.code).to.eql(200));",
+							"  if (res) {",
+							"    const j = res.json();",
+							"    pm.test(\"Follow-up GET reflects updated points\", () => pm.expect(j.points).to.eql(40));",
+							"    pm.test(\"Follow-up GET reflects updated action\", () => pm.expect(j.action).to.match(/^Bike Commute /));",
+							"  }",
+							"});",
+							"",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				},
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							"// Helper to get base URL from collection or environment (fallback to localhost)",
+							"function getBase() {",
+							"  return pm.collectionVariables.get(\"baseURL\")",
+							"      || pm.environment.get(\"baseURL\")",
+							"      || \"http://127.0.0.1:8000\";",
+							"}",
+							"",
+							"// 1) Set today + uid for the request body",
+							"pm.variables.set(\"today\", new Date().toISOString().slice(0,10));   // YYYY-MM-DD",
+							"pm.variables.set(\"uid\", Math.random().toString(36).slice(2,7));    // short suffix",
+							"",
+							"// 2) Ensure we have an actionId; if not, create one",
+							"let currentId = pm.collectionVariables.get(\"actionId\") || pm.environment.get(\"actionId\");",
+							"",
+							"if (!currentId) {",
+							"  const base = getBase();",
+							"  const seed = {",
+							"    action: `Seed for PUT ${Math.random().toString(36).slice(2,7)}`,",
+							"    date: new Date().toISOString().slice(0,10),",
+							"    points: 10",
+							"  };",
+							"",
+							"  pm.sendRequest({",
+							"    url: `${base}/api/actions/`,",
+							"    method: \"POST\",",
+							"    header: { \"Content-Type\": \"application/json\" },",
+							"    body: { mode: \"raw\", raw: JSON.stringify(seed) }",
+							"  }, (err, res) => {",
+							"    if (err) {",
+							"      pm.console.error(\"Failed to seed action for PUT:\", err);",
+							"      return;",
+							"    }",
+							"    const j = res.json();",
+							"    pm.collectionVariables.set(\"actionId\", j.id);  // save for future requests",
+							"    pm.variables.set(\"actionId\", j.id);            // also set local var for THIS request",
+							"    pm.console.log(\"Seeded actionId:\", j.id);",
+							"  });",
+							"}",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "PUT",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"action\": \"Bike Commute {{uid}}\",\n  \"date\": \"{{today}}\",\n  \"points\": 40\n}\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/{{actionId}}/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						"{{actionId}}",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Delete action (DELETE)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"204 No Content\", () => pm.response.to.have.status(204));",
+							"",
+							"// Follow-up GET should be 404",
+							"const base = pm.collectionVariables.get(\"baseURL\") || pm.variables.get(\"baseURL\");",
+							"const id = pm.collectionVariables.get(\"actionId\");",
+							"pm.sendRequest({",
+							"  url: `${base}/api/actions/${id}/`,",
+							"  method: \"GET\"",
+							"}, (err, res) => {",
+							"  pm.test(\"Follow-up GET returns 404\", () => res && res.code === 404);",
+							"});",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/{{actionId}}/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						"{{actionId}}",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create action (400 missing date)",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));",
+							"const json = pm.response.json();",
+							"pm.expect(json).to.have.property(\"date\");",
+							"pm.expect(json.date).to.be.an('array').that.is.not.empty;",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"action\": \"Recycling\",\n  \"points\": 25\n}\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get action (404)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));",
+							"const json = pm.response.json();",
+							"pm.expect(json).to.have.property(\"error\");",
+							"pm.expect(json.error).to.match(/not found/i);",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseURL}}/api/actions/9999/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						"9999",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Post to detail (405)",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"405 Method Not Allowed\", () => pm.response.to.have.status(405));",
+							"pm.test(\"Allow header lists valid methods\", () => {",
+							"  const allow = pm.response.headers.get(\"Allow\") || \"\";",
+							"  [\"GET\",\"PUT\",\"PATCH\",\"DELETE\"].forEach(m => pm.expect(allow).to.include(m));",
+							"});",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/1/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						"1",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "500 Internal Server Error",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"500 Internal Server Error\", () => pm.response.to.have.status(500));",
+							"const json = pm.response.json();",
+							"pm.expect(json).to.have.property(\"error\");",
+							"pm.expect(json.error.message).to.match(/internal server error|persist/i);",
+							""
+						],
+						"type": "text/javascript",
+						"packages": {}
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"action\": \"Force Storage Error\",\n  \"date\": \"2025-02-01\",\n  \"points\": 1\n}\n",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{baseURL}}/api/actions/",
+					"host": [
+						"{{baseURL}}"
+					],
+					"path": [
+						"api",
+						"actions",
+						""
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseURL",
+			"value": "http://127.0.0.1:8000",
+			"type": "string",
+			"description": {
+				"content": "",
+				"type": "text/plain"
+			}
+		},
+		{
+			"key": "actionId",
+			"value": ""
+		}
+	]
+}

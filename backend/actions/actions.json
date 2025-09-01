@@ -1,0 +1,38 @@
+[
+  {
+    "action": "Recycling 4mr5z",
+    "date": "2025-08-31",
+    "points": 25,
+    "id": 1
+  },
+  {
+    "action": "Force Storage Error",
+    "date": "2025-02-01",
+    "points": 1,
+    "id": 2
+  },
+  {
+    "action": "Recycling s0kg0",
+    "date": "2025-09-01",
+    "points": 25,
+    "id": 3
+  },
+  {
+    "action": "Force Storage Error",
+    "date": "2025-02-01",
+    "points": 1,
+    "id": 4
+  },
+  {
+    "action": "Recycling 3y1cv",
+    "date": "2025-09-01",
+    "points": 25,
+    "id": 5
+  },
+  {
+    "action": "Force Storage Error",
+    "date": "2025-02-01",
+    "points": 1,
+    "id": 6
+  }
+]
